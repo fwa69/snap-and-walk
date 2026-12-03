@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>K-Food AI Recommendation</title>
+ <style>
+ /* ==========================================
+ 🎨 1. 프론트엔드 UI/UX 디자인 (CSS) 
+ ========================================== */
+ 
+ /* [body] 전체 화면 설정: 기본 여백(margin)을 없애고, 화면 크기를 모바일 기기에 꽉 차게(100vh) 고정합니다. */
+ body { 
+     margin: 0; 
+     font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; 
+     display: flex; 
+     flex-direction: column; 
+     height: 100vh; 
+ }
+ 
+ /* [navbar] 상단 네비게이션 바: 그림자(box-shadow)를 주어 지도 영역과 입체적으로 분리되게 기획했습니다. */
+ .navbar { 
+     display: flex; justify-content: space-between; align-items: center; 
+     background-color: white; padding: 15px 40px; 
+     box-shadow: 0 2px 5px rgba(0,0,0,0.05); z-index: 10; 
+ }
+ .navbar__logo { font-size: 28px; font-weight: 900; color: #5a3a31; text-decoration: none; }
+ .navbar__menu { font-size: 18px; font-weight: bold; color: #5a3a31; text-decoration: none; }
+ 
+ /* [lang-btn] 다국어 토글 버튼: 외국인 사용자의 접근성을 높이기 위한 글로벌 서비스의 필수 UI입니다. */
+ .lang-btn { 
+     background-color: #F7EFE9; color: #5a3a31; padding: 6px 14px; border-radius: 20px; 
+     font-size: 14px; font-weight: bold; text-decoration: none; border: 1px solid #E6D5C3; transition: background 0.2s; 
+ }
+ .lang-btn:hover { background-color: #E6D5C3; }
+
+ /* [main-container] 좌측 메뉴판과 우측 지도를 나란히 배치하기 위한 Flexbox 틀입니다. */
+ .main-container { display: flex; flex: 1; overflow: hidden; }
+ 
+ /* [left-panel] 좌측 조작 패널: 시각적 피로감을 줄이는 파스텔톤 배경(#F7EFE9)과 여유로운 여백(padding)을 부여했습니다. */
+ .left-panel { 
+     width: 350px; background-color: #F7EFE9; padding: 30px; 
+     display: flex; flex-direction: column; gap: 30px; box-sizing: border-box; overflow-y: auto; 
+ }
+ 
+ /* [upload-box] 이미지 업로드 박스 (행동 유도 디자인 - Affordance) */
+ .upload-box { 
+     background-color: #E6E8F4; border-radius: 8px; height: 250px; 
+     display: flex; flex-direction: column; align-items: center; justify-content: center; 
+     cursor: pointer; transition: all 0.2s; border: 2px dashed transparent; position: relative; min-height: 250px; 
+ }
+ .upload-box:hover { border: 2px dashed #4A55A2; } 
+ .upload-icon { font-size: 50px; color: #4A55A2; margin-bottom: 10px; }
+ .upload-text { font-size: 18px; font-weight: bold; color: #111; }
+ 
+ /* [location-search] No-Typing UX (위치 입력창) 영역의 텍스트 크기 설정 */
+ .location-search h3 { margin: 0 0 10px 0; font-size: 18px; color: #111; }
+ 
+ /* [hotspot-dropdown] 핫스팟 선택 드롭다운: 터치하기 편하도록 세로폭(padding)을 넉넉하게 주었습니다. */
+ .hotspot-dropdown { 
+     width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ccc; 
+     font-size: 14px; font-weight: bold; color: #111; background-color: white; 
+     cursor: pointer; outline: none; box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: border-color 0.2s; 
+ }
+ .hotspot-dropdown:focus { border-color: #4A55A2; }
+ optgroup { font-weight: bold; color: #4A55A2; }
+ 
+ /* [gps-btn] GPS 현재 위치 버튼: 신뢰감을 주는 초록색(#03c75a, 네이버 컬러)을 사용했습니다. */
+ .gps-btn { 
+     width: 100%; padding: 12px; background-color: #03c75a; color: white; border: none; 
+     border-radius: 8px; font-weight: bold; font-size: 15px; cursor: pointer; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+ }
+ .gps-btn:hover { background-color: #02a84b; }
+
+ /* [submit-btn] 최종 검색 버튼: 서비스의 메인 컬러(진갈색)를 사용해 눈에 띄게 설계했습니다. */
+ .submit-btn { 
+     background-color: #5a3a31; color: white; border: none; padding: 15px; 
+     border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: background 0.2s; 
+ }
+ .submit-btn:hover { background-color: #3e2822; }
+
+ /* ==========================================
+ 🌟  수동 교정 섹션 (Visual Quick-Tags) CSS
+ ========================================== */
+ .correction-section { margin-top: 5px; padding-top: 20px; border-top: 1px dashed #ccc; }
+ .correction-section h3 { margin: 0 0 5px 0; font-size: 16px; color: #333; }
+ .tag-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+ 
+ /* [tag-btn] 둥글고 예쁜 칩(Chip) 형태의 카테고리 버튼 */
+ .tag-btn { 
+     background-color: #fff; border: 1px solid #ddd; padding: 8px 12px; 
+     border-radius: 20px; cursor: pointer; font-size: 14px; font-weight: bold; 
+     color: #555; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+ }
+ .tag-btn:hover { border-color: #4A55A2; color: #4A55A2; }
+ /* 버튼을 눌렀을 때(활성화 상태) 파란색으로 색이 반전되어 시각적 피드백을 줍니다. */
+ .tag-btn.active { background-color: #4A55A2; color: #fff; border-color: #4A55A2; }
+ 
+ /* [sub-category] 2단계 세부 필터: 처음엔 숨겨져 있다가(display:none), 나타날 때 스르륵(fadeIn) 등장합니다. */
+ .sub-category { 
+     display: none; background-color: #E9ECFB; padding: 15px; border-radius: 8px; 
+     border: 1px solid #cdd2f0; animation: fadeIn 0.3s ease-in-out; 
+ }
+ .sub-category p { margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #4A55A2; }
+ @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+ 
+ /* [right-panel] 네이버 지도가 렌더링될 우측 도화지 공간입니다. */
+ .right-panel { flex: 1; background-color: #E9ECFB; position: relative; }
+ #map { width: 100%; height: 100%; }
+ .left-panel::-webkit-scrollbar { width: 8px; }
+ .left-panel::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 10px; }
+
+ /* ==========================================
+ 📱 모바일 반응형 처리 (미디어 쿼리)
+ 모바일 화면(너비 768px 이하)일 때 UI가 깨지거나 지도가 밀려나지 않도록 방어하는 코드.
+ ========================================== */
+ @media screen and (max-width: 768px) {
+  .main-container { flex-direction: column; overflow-y: auto; } /* 좌우 배치를 상하 배치로 변경 */
+  .left-panel { width: 100%; height: auto; padding: 20px; }
+  /* 모바일에서는 세로 공간을 아끼기 위해 업로드 박스 높이를 축소 */
+  .upload-box { height: 200px; min-height: 200px; }
+  .right-panel { width: 100%; height: 55vh; min-height: 450px; flex-shrink: 0; }
+ }
+ </style>
+</head>
+<body>
+
+ <!-- ==========================================
+ 🖥️ 2. 화면 뼈대 구성 (HTML)
+ ========================================== -->
+ <!-- 상단 네비게이션 바 -->
+ <nav class="navbar">
+   <a href="index.html" class="navbar__logo">K-Food AI</a>
+   <div style="display: flex; gap: 20px; align-items: center;">
+     <a href="index.html" class="navbar__menu">Home</a>
+   </div>
+ </nav>
+
+ <div class="main-container">
+ <!-- 📍 좌측 컨트롤 패널 (사용자 입력 공간) -->
+ <div class="left-panel">
+ 
+ <!-- [이미지 업로드 박스] 순정 HTML <input type="file">은 디자인이 투박하므로 숨겨두고, 
+ 예쁜 <div> 박스를 클릭하면 자바스크립트를 통해 숨겨진 input을 대신 클릭하게 만드는 UX 트릭입니다. -->
+ <div class="upload-box" id="uploadBox" style="overflow: hidden;">
+   <div class="upload-icon" id="uploadIcon">🔗</div>
+   <div class="upload-text" id="uploadText">Upload Food Image</div>
+   <img id="imagePreview" src="" alt="Preview" style="display: none; width: 100%; height: 100%; object-fit: cover;">
+   <input type="file" id="fileInput" accept="image/*" style="display: none;">
+ </div>
+
+ <!-- 📍 No-Typing 위치 탐색 -->
+ <div class="location-search">
+   <h3>📍 Where are you?</h3>
+   <button class="gps-btn" onclick="moveToCurrentLocation()">🎯 Use My Current Location</button>
+   
+   <!-- 전국 핫스팟 드롭다운: 선택 시 onchange 이벤트로 즉시 지도의 중심점 좌표(lat, lng)를 이동시킵니다. -->
+   <select id="hotspotSelect" class="hotspot-dropdown" onchange="if(this.value) { const [lat, lng] = this.value.split(','); moveToHotspot(lat, lng); }">
+     <option value="" disabled selected>🗺️ Or select a popular tourist spot...</option>
+     <optgroup label="📍 Seoul (서울)">
+       <option value="37.5636,126.9800">Myeongdong & Dongdaemun (명동 & 동대문)</option>
+       <option value="37.5796,126.9770">Jongno & Gyeongbokgung (종로 & 경복궁)</option>
+       <option value="37.4979,127.0276">Gangnam (강남)</option>
+       <option value="37.5559,126.9232">Hongdae & Seongsu (홍대 & 성수)</option>
+     </optgroup>
+     <optgroup label="📍 Busan (부산)">
+       <option value="35.1587,129.1601">Haeundae & Gwangalli (해운대 & 광안리)</option>
+       <option value="35.0975,129.0271">Gamcheon Village & Jagalchi (감천문화마을 & 자갈치시장)</option>
+     </optgroup>
+     <optgroup label="📍 Gyeongju (경주)">
+       <option value="35.7900,129.3320">Bulguksa Temple (불국사)</option>
+       <option value="35.8378,129.2093">Cheomseongdae & Hwangridan-gil (첨성대 & 황리단길)</option>
+     </optgroup>
+     <optgroup label="📍 Jeju (제주)">
+       <option value="33.4586,126.9422">Seongsan Ilchulbong (성산일출봉)</option>
+       <option value="33.4624,126.3117">Hyeopjae Beach & Aewol (협재해수욕장 & 애월 카페거리)</option>
+     </optgroup>
+     <optgroup label="📍 Gangneung (강릉)">
+       <option value="37.8055,128.9078">Gyeongpo Beach & Anmok (경포해변 & 안목항 카페거리)</option>
+     </optgroup>
+     <optgroup label="📍 Gunsan (군산)">
+       <option value="35.9845,126.7107">Modern History District (근대역사거리)</option>
+     </optgroup>
+   </select>
+ </div>
+
+ <!-- 메인 검색 실행 버튼 -->
+ <button class="submit-btn" onclick="runAIAnalysis()">Find Local Restaurants</button>
+
+ <!-- 🌟 [신규 추가] OpenWeather API 상황 인식 위젯 -->
+ <div id="weatherWidget" style="display: none; background-color: #E0F7FA; border: 1px solid #B2EBF2; padding: 12px; border-radius: 8px; margin-top: 20px; align-items: center; gap: 10px; animation: fadeIn 0.3s ease-in-out;">
+    <span id="weatherIcon" style="font-size: 28px;">🌤️</span>
+    <span id="weatherText" style="font-size: 13px; font-weight: bold; color: #006064; line-height: 1.4;">Great weather to explore local K-Food!</span>
+ </div>
+ 
+ <!-- ==========================================
+ 🌟  수동 교정(Hierarchical UX) 탭
+ ========================================== -->
+ <div class="correction-section" id="correctionSection" style="display: none;">
+    <h3>🤔 Not the food you expected?</h3>
+    <p style="font-size: 12px; color: #666; margin-top: 0; margin-bottom: 12px;">Tap the correct category to fix it:</p>
+    
+    <!-- [1단계 필터] 큰 범위의 식재료 카테고리 -->
+    <div class="tag-group" id="main-category">
+        <!-- Meat 클릭 시 하단에 소분류(닭 vs 소/돼지) 필터가 나타나도록 showSubCategory 호출 -->
+        <button class="tag-btn" onclick="showSubCategory('meat', this)">🥩 Meat</button>
+        <!-- 나머지는 클릭 시 즉각 백엔드 우회(Bypass) 검색 실행 -->
+        <button class="tag-btn" onclick="searchByCategory('seafood')">🐟 Seafood</button>
+        <button class="tag-btn" onclick="searchByCategory('soup')">🍲 Soup/Stew</button>
+        <button class="tag-btn" onclick="searchByCategory('rice')">🍚 Rice/Noodle</button>
+    </div>
+
+    <!-- [2단계 필터] 고기류 세부 분류 -->
+    <div id="sub-category-meat" class="sub-category">
+        <p>Which type of meat?</p>
+        <div class="tag-group" style="margin-bottom: 0;">
+            <button class="tag-btn" style="border-color: #4A55A2; color: #4A55A2;" onclick="searchByCategory('chicken')">🍗 Chicken</button>
+            <button class="tag-btn" style="border-color: #4A55A2; color: #4A55A2;" onclick="searchByCategory('beef_pork')">🥩 Beef/Pork</button>
+        </div>
+    </div>
+ </div>
+
+ </div> <!-- left-panel 종료 -->
+
+ <!-- 📍 우측 패널 (네이버 지도가 자바스크립트로 그려질 캔버스 영역) -->
+ <div class="right-panel"><div id="map"></div></div>
+ </div> <!-- main-container 종료 -->
+
+ <!-- ==========================================
+ ⚙️ 3. 두뇌 역할 (JavaScript & 백엔드 통신 API)
+ ========================================== -->
+ <!-- 네이버 지도 코어 API 및 지오코딩(좌표변환) 서브 모듈 로드 (ncpKeyId= 뒤에 발급받은 Client ID를 입력하세요) -->
+ <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId="></script>
+ <script src="https://oapi.map.naver.com/openapi/v3/maps-geocoder.js?ncpKeyId="></script>
+
+ <script>
+ // --- 전역 상태 변수 관리 ---
+ let map;                  // 네이버 지도 객체
+ let searchMarker = null;  // 사용자가 핫스팟 드롭다운으로 선택한 위치의 마커
+ let restaurantMarkers = []; // 네이버 API가 찾아온 Top 5 식당들의 마커 배열
+ let selectedImageFile = null; // 사용자가 업로드한 이미지 파일 데이터
+ let activeInfoWindow;     // 클릭 시 열리는 맛집 정보 팝업창 (오직 1개만 생성하여 재사용)
+ let myLocationMarker = null; // 📍 내 위치(GPS) 파란색 마커 저장 변수
+
+ // [1. 지도 초기화] 브라우저가 화면을 모두 읽은 직후 최초 1회 실행됨
+ document.addEventListener("DOMContentLoaded", function() {
+   // 🌟 초기 중심 좌표를 군산의 핵심 관광지 '근대역사거리'로 셋팅
+   const mapOptions = { center: new naver.maps.LatLng(35.9845, 126.7107), zoom: 14 };
+   map = new naver.maps.Map('map', mapOptions);
+   
+   // Singleton 패턴: 팝업창(InfoWindow) 객체를 하나만 생성해 두고, 마커를 누를 때 안의 HTML 텍스트만 교체
+   activeInfoWindow = new naver.maps.InfoWindow({ borderWidth: 0, backgroundColor: "transparent", disableAnchor: true });
+
+   // 지도의 빈 바탕을 클릭하면, 열려있던 팝업창이 부드럽게 닫히도록 UX 예외처리
+   naver.maps.Event.addListener(map, 'click', function(e) {
+     if (activeInfoWindow.getMap()) activeInfoWindow.close();
+   });
+
+   // 🌟 [자동 GPS 부활] 접속하자마자 자동으로 내 위치(파란색 점)를 찾아서 이동하는 코드
+   if (navigator.geolocation) {
+     navigator.geolocation.getCurrentPosition(function(position) {
+       const myLatlng = new naver.maps.LatLng(position.coords.latitude, position.coords.longitude);
+       map.setCenter(myLatlng); // 내 위치로 지도 중심 이동
+       map.setZoom(15);
+       
+       if (myLocationMarker) myLocationMarker.setMap(null); // 중복 방지
+       
+       // 파란색 점(Dot) 마커 렌더링
+       myLocationMarker = new naver.maps.Marker({
+         position: myLatlng, 
+         map: map,
+         icon: { 
+             content: '<div style="width:16px;height:16px;background:#007AFF;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>', 
+             anchor: new naver.maps.Point(8, 8) 
+         }
+       });
+     }, function(error) { 
+         console.log("위치 접근 권한이 없거나 가져올 수 없습니다.", error); 
+     });
+   }
+ });
+
+ // [2. 위치 강제 이동 기능]
+ // 'Use My Current Location' 버튼 클릭 시 동작
+ function moveToCurrentLocation() {
+   if (navigator.geolocation) {
+     navigator.geolocation.getCurrentPosition(function(position) {
+       const myLatlng = new naver.maps.LatLng(position.coords.latitude, position.coords.longitude);
+       map.setCenter(myLatlng);
+       map.setZoom(15);
+       
+       // 이전에 찍어둔 파란색 마커가 있다면 지우고 새로 찍기 (중복 방지)
+       if (myLocationMarker) myLocationMarker.setMap(null);
+       
+       // 🌟 내 위치를 나타내는 파란색 점(Dot) 마커 렌더링
+       myLocationMarker = new naver.maps.Marker({
+         position: myLatlng, 
+         map: map,
+         icon: { 
+             content: '<div style="width:16px;height:16px;background:#007AFF;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>', 
+             anchor: new naver.maps.Point(8, 8) 
+         }
+       });
+
+       alert("📍 Moved to your current location!");
+     }, function(error) { alert("Please allow location access in your browser."); });
+   }
+ }
+
+ // 드롭다운에서 핫스팟 명소(명동, 해운대 등) 선택 시 맵의 중심을 해당 좌표로 즉시 이동
+ function moveToHotspot(lat, lng) {
+   const hotspotLocation = new naver.maps.LatLng(lat, lng);
+   map.setCenter(hotspotLocation);
+   map.setZoom(14); // 명소 주변 탐색에 최적화된 줌 레벨 설정
+   
+   // 이전에 찍혀있던 빨간색 명소 마커가 있다면 지우고 새 위치에 찍음
+   if (searchMarker !== null) searchMarker.setMap(null); 
+   searchMarker = new naver.maps.Marker({
+     position: hotspotLocation, map: map,
+     icon: { content: '<div style="width:16px;height:16px;background:#FF3B30;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>', anchor: new naver.maps.Point(8, 8) }
+   });
+ }
+
+ // [3. 이미지 미리보기 처리 (FileReader API)]
+ // 사용자가 폰에서 사진을 고르면 서버에 보내기 전, 브라우저 화면에 즉시 띄워주는 로직
+ const uploadBox = document.getElementById('uploadBox');
+ const fileInput = document.getElementById('fileInput');
+ const imagePreview = document.getElementById('imagePreview');
+ const uploadIcon = document.getElementById('uploadIcon');
+ const uploadText = document.getElementById('uploadText');
+
+ uploadBox.addEventListener('click', () => fileInput.click()); // 박스 클릭 -> input 클릭 효과
+ fileInput.addEventListener('change', (e) => {
+   const file = e.target.files[0];
+   if (file) {
+     selectedImageFile = file; 
+     const reader = new FileReader();
+     reader.onload = (event) => {
+       // 이미지 파일을 데이터 URL로 읽어서 img 태그의 src에 주입
+       imagePreview.src = event.target.result; 
+       imagePreview.style.display = 'block'; 
+       uploadIcon.style.display = 'none'; // 아이콘과 텍스트는 숨김
+       uploadText.style.display = 'none'; 
+     };
+     reader.readAsDataURL(file); 
+   }
+ });
+
+ // 🔄 [UX 디테일] 모바일 자동 스크롤 기능
+ function autoScrollToMap() {
+    if (window.innerWidth <= 768) {
+        setTimeout(() => {
+            // 버튼 구역(correctionSection) 위치로 스크롤을 부드럽게(smooth) 내림
+            document.getElementById('correctionSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 300); // 렌더링될 시간을 0.3초 대기
+    }
+ }
+
+ // ==========================================
+ // 🔥 4. [코어 엔진] 메인 AI 분석 파이프라인
+ // ==========================================
+ async function runAIAnalysis() {
+   if (!selectedImageFile) { alert('Please upload an image first!'); return; } 
+   const submitBtn = document.querySelector('.submit-btn');
+   submitBtn.innerText = "⏳ Locating..."; // 대기 시간 체감을 줄이는 텍스트 변경 UX
+
+   // 📍 역지오코딩 (위도/경도 -> "전북 군산시 나운동")
+   const getMapAddress = () => {
+     return new Promise((resolve) => {
+       naver.maps.Service.reverseGeocode({ coords: map.getCenter() }, function(status, response) {
+         if (status === naver.maps.Service.Status.OK && response.v2.results.length > 0) {
+           const region = response.v2.results[0].region;
+           resolve(`${region.area2.name} ${region.area3.name}`.trim()); // 구/동 추출
+         } else { resolve("군산"); } 
+       });
+     });
+   };
+
+   try {
+     const searchLocation = await getMapAddress(); 
+     submitBtn.innerText = "⏳ AI Analyzing..."; 
+
+     // FastAPI 백엔드로 전송할 데이터 패키징 (Multipart/form-data 포맷)
+     const formData = new FormData();
+     formData.append("file", selectedImageFile); 
+     formData.append("location", searchLocation); 
+     
+     // 맛집과의 거리(Distance km) 계산을 위해 사용자의 현재 좌표도 함께 보냄
+     const currentCenter = map.getCenter();
+     formData.append("user_lat", currentCenter.y || currentCenter.lat()); 
+     formData.append("user_lon", currentCenter.x || currentCenter.lng()); 
+
+     // 🚀 백엔드의 '/predict' API 호출
+     const response = await fetch("/predict", { method: "POST", body: formData });
+     const result = await response.json();
+
+     // 🌟 성공이든 실패든, 다음 액션을 위해 수동 교정 UI를 스르륵 노출함
+     document.getElementById('correctionSection').style.display = 'block';
+
+     if (result.success) {
+       alert(`✨ AI Analysis Complete: Recognized as '${result.food_name}'!`); 
+       renderMapMarkers(result); // 아래 6번에 선언된 지도 그리기 공통 함수 호출
+       
+       // 🌟 날씨 위젯 데이터 주입 및 노출 (AI 분석 완료 시)
+       if (result.weather_icon && result.weather_msg) {
+           document.getElementById('weatherIcon').innerText = result.weather_icon;
+           document.getElementById('weatherText').innerText = result.weather_msg;
+           document.getElementById('weatherWidget').style.display = 'flex';
+       }
+       
+       // 모바일 기기일 경우 지도 쪽으로 화면을 내려줌
+       autoScrollToMap();
+     } else { 
+       alert(`⚠️ AI couldn't recognize the food.\nReason: ${result.message}`); 
+     }
+   } catch (error) {
+     console.error(error);
+     alert("🚨 Server Error! Please check if the backend is running.");
+   } finally { 
+     submitBtn.innerText = "Find Local Restaurants"; // 버튼 이름 복구
+   } 
+ }
+
+ // ==========================================
+ // 🎯 5.  수동 교정 우회(Bypass) 파이프라인
+ // ==========================================
+ 
+ // 사용자가 대분류 칩(예: Meat)을 클릭했을 때의 프론트엔드 동작
+ function showSubCategory(category, btnElement) {
+    // 모든 칩의 파란색(활성화)을 끄고, 방금 클릭된 칩만 파랗게 색칠
+    document.querySelectorAll('#main-category .tag-btn').forEach(btn => btn.classList.remove('active'));
+    btnElement.classList.add('active');
+
+    // Meat일 경우에만 하단에 치킨 vs 소/돼지 선택지가 펼쳐짐 (계층형 필터)
+    if (category === 'meat') {
+        document.getElementById('sub-category-meat').style.display = 'block';
+    } else {
+        document.getElementById('sub-category-meat').style.display = 'none';
+    }
+ }
+
+ // 사용자가 퀵-태그를 탭하여 백엔드로 '수동 재검색'을 요청하는 함수
+ async function searchByCategory(finalCategory) {
+    const submitBtn = document.querySelector('.submit-btn');
+    submitBtn.innerText = "⏳ Reloading Map..."; 
+
+    try {
+        // 이미지는 뺄 거니까 역지오코딩 주소만 다시 획득
+        const getMapAddress = () => {
+            return new Promise((resolve) => {
+                naver.maps.Service.reverseGeocode({ coords: map.getCenter() }, function(status, response) {
+                    if (status === naver.maps.Service.Status.OK && response.v2.results.length > 0) {
+                        const region = response.v2.results[0].region;
+                        resolve(`${region.area2.name} ${region.area3.name}`.trim());
+                    } else { resolve("군산"); }
+                });
+            });
+        };
+        const searchLocation = await getMapAddress();
+
+        // [데이터 패키징] 이미지 파일(file)은 쏙 빼고, 텍스트(manual_category)만 가볍게 백엔드로 전송
+        const formData = new FormData();
+        formData.append("location", searchLocation);
+        formData.append("manual_category", finalCategory); 
+        const currentCenter = map.getCenter();
+        formData.append("user_lat", currentCenter.y || currentCenter.lat()); 
+        formData.append("user_lon", currentCenter.x || currentCenter.lng()); 
+
+        // 🚀 기존 /predict가 아닌 신규 추가된 '/search_manual' API 호출!
+        const response = await fetch("/search_manual", { method: "POST", body: formData });
+        const result = await response.json();
+
+        if (result.success) {
+            alert("✨ Category Updated!"); 
+            renderMapMarkers(result); // AI 분석 성공 때와 완전히 똑같은 함수로 지도 갱신 (DRY 패턴)
+            
+            // 🌟 날씨 위젯 데이터 주입 및 노출 (수동 탭 클릭 시)
+            if (result.weather_icon && result.weather_msg) {
+                document.getElementById('weatherIcon').innerText = result.weather_icon;
+                document.getElementById('weatherText').innerText = result.weather_msg;
+                document.getElementById('weatherWidget').style.display = 'flex';
+            }
+            
+            autoScrollToMap();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("🚨 지도 새로고침 중 오류가 발생했습니다.");
+    } finally {
+        submitBtn.innerText = "Find Local Restaurants";
+    }
+ }
+
+ // ==========================================
+ // 📍 6. 지도 렌더링 공통 모듈 (코드 중복 최소화 - DRY 원칙)
+ // ==========================================
+ function renderMapMarkers(result) {
+    // 1. 기존 데이터 청소 (메모리 누수 방지)
+    if(activeInfoWindow.getMap()) activeInfoWindow.close();
+    restaurantMarkers.forEach(m => m.setMap(null));
+    restaurantMarkers = [];
+
+    const realRestaurants = result.restaurants;
+    if (realRestaurants.length === 0) { alert("No restaurants found nearby."); return; }
+
+    // 2. 백엔드의 [하이브리드 랭킹 알고리즘]을 거쳐 정렬된 5개의 식당을 순서대로 지도에 그림
+    realRestaurants.forEach((place, index) => {
+        // 네이버 지오코딩: 주소 텍스트("군산시 00동")를 위/경도 숫자로 변환
+        naver.maps.Service.geocode({ query: place.address }, function(status, res) {
+            if (status !== naver.maps.Service.Status.OK || res.v2.meta.totalCount === 0) return; 
+            var position = new naver.maps.LatLng(res.v2.addresses[0].y, res.v2.addresses[0].x);
+            
+            // XSS 공격 방어를 위한 특수기호 정제
+            const cleanName = place.name.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
+            // 등수(Rank)별 차등 뱃지 컬러 (1위 금색, 2위 은색...)
+            const rankColors = ["#FFD700", "#C0C0C0", "#CD7F32", "#4A55A2", "#5a3a31"]; 
+            const rankMedal = index < 5 ? `<span style="background:${rankColors[index]}; color:white; padding:2px 6px; border-radius:10px; font-size:11px; margin-right:5px;">Rank ${index+1}</span>` : '';
+
+            // [커스텀 마커] 주황색 말풍선 형태의 HTML 기반 마커 생성 (직관성 극대화)
+            var rMarker = new naver.maps.Marker({
+                position: position, map: map, title: cleanName,
+                icon: { content: `<div style="background-color:#ff5e00; color:white; padding:5px 10px; border-radius:20px; font-weight:bold; font-size:13px; box-shadow: 2px 2px 4px rgba(0,0,0,0.3); border:2px solid white;">${rankMedal}${cleanName}</div>`, anchor: new naver.maps.Point(50, 15), zIndex: 100 - index }
+            });
+
+            // 마커 클릭 시 정보 팝업창(InfoWindow) 노출 이벤트
+            naver.maps.Event.addListener(rMarker, "click", function() {
+                const exactSearchQuery = `${place.address.split(' ').slice(0, 2).join(' ')} ${cleanName}`;
+
+                let badgesHtml = '';
+                if (result.badges && result.badges.length > 0) {
+                    badgesHtml = '<div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;">' + result.badges.map(b => `<span style="background: #F7EFE9; color: #5a3a31; font-size: 11px; padding: 4px 8px; border-radius: 12px; font-weight: bold; border: 1px solid #E6D5C3;">${b}</span>`).join('') + '</div>';
+                }
+
+                // 팝업 내부 HTML 레이아웃 구성
+                const contentHtml = `
+                <div style="background-color: white; padding:15px; width:260px; text-align:center; border-radius:10px; font-family: sans-serif; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: 1px solid #ddd;">
+                    <h4 style="margin:0 0 8px 0; color:#111; font-size:16px; text-align:left;">${cleanName}</h4>
+                    <p style="font-size:12px; color:#666; margin-bottom:12px; text-align:left; line-height:1.4;">${place.address}</p>
+                    <div style="text-align: left; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed #eee;">
+                        <span style="font-size: 13px; font-weight: bold; color: #4A55A2;">🍽️ ${result.food_name_en}</span>
+                        ${badgesHtml}
+                    </div>
+                    <!-- 거리 표시 기능: 백엔드에서 전송한 distance_km 값 노출 -->
+                    <div style="display: flex; justify-content: flex-start; margin-bottom: 10px; font-size: 13px; font-weight: bold;">
+                        <span style="color: #4A55A2; background: #e6e8f4; padding: 4px 8px; border-radius: 5px;">🚶‍♂️ ${place.distance_km}km Away</span>
+                    </div>
+                    <div style="background-color: #f8f9fa; border-radius: 6px; padding: 8px; margin-bottom: 15px; text-align: left;">
+                        <span style="font-size: 11px; color: #555; display: block; margin-bottom: 3px;">💬 AI Review Highlight</span>
+                        <span style="font-size: 12px; color: #222; font-weight: bold;">${place.highlight}</span>
+                    </div>
+                    <!-- 외부 네이버 지도 앱 길찾기 연동(Deep Link) 버튼 -->
+                    <a href="https://map.naver.com/v5/search/${encodeURIComponent(exactSearchQuery)}" target="_blank" style="display:block; padding:10px 15px; background-color:#03c75a; color:white; text-decoration:none; border-radius:8px; font-weight:bold; font-size:14px;">🔍 View Details on Naver Map</a>
+                </div>`;
+                activeInfoWindow.setContent(contentHtml);
+                activeInfoWindow.open(map, rMarker);
+                map.panTo(position); // 팝업창이 잘 보이게 해당 위치로 맵 포커스 이동
+            });
+            restaurantMarkers.push(rMarker); 
+        });
+    });
+
+    // 지도 렌더링 완료 후, 시선을 가장 높은 랭킹(1위) 식당으로 유도하기 위한 디테일한 카메라 무빙
+    setTimeout(() => { if (restaurantMarkers.length > 0) map.panTo(restaurantMarkers[0].getPosition()); }, 500);
+ }
+ </script>
+</body>
+</html>
