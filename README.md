@@ -34,11 +34,13 @@ API 키 입력
 
 main.py: /predict 및 /search_manual의 네이버 API client_id, client_secret과 get_weather_info의 OpenWeather API_KEY 값을 입력하세요.
 
-appENG.html: 네이버 지도 스크립트(maps.js, maps-geocoder.js)의 ncpKeyId= 뒤에 발급받은 키를 입력하세요[cite: 4].
+appENG.html: 네이버 지도 스크립트(maps.js, maps-geocoder.js)의 ncpKeyId= 뒤에 발급받은 키를 입력하세요.
 
 모델 파일 준비
 
 프로젝트 루트 폴더에 kfood_ai_model.pth 파일을 위치시킵니다.
+
+구글 드라이브 링크: https://drive.google.com/file/d/1zvM5k6HO5gk5x44w7ApUOM_l_vmWUY7V/view?usp=sharing
 
 서버 실행
 
